@@ -1,7 +1,7 @@
 <div align="center">
   <img src="https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/swords.svg" alt="Logo" width="80" height="80">
   
-  <h3 align="center">Vibe Chess</h3>
+  <h3 align="center">Still Chess</h3>
 
   <p align="center">
     A modern, elegant, and feature-rich web-based chess application.
@@ -60,9 +60,9 @@
   <img src="./assets/screenshot/gameplay.png" width="31%" alt="Gameplay Screen" />
 </p>
 
-Vibe Chess is not just another chess clone. It is a thoughtfully designed, immersive web chess experience built from the ground up to provide both casual and competitive players with a beautiful environment to play, practice, and focus.
+Still Chess is a web-based chess experience for casual and competitive players to play, practice, and focus.
 
-Whether you are analyzing deep lines against the integrated Stockfish engine or playing a quick blitz match with a friend locally, Vibe Chess delivers a smooth, responsive, and distraction-free interface.
+Whether you are analyzing lines against the integrated Stockfish engine or playing a quick blitz match with a friend locally, Still Chess provides a responsive, distraction-free interface.
 
 ### Built With
 

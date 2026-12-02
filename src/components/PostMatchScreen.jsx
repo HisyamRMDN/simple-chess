@@ -16,7 +16,7 @@ function formatTime(seconds) {
  *  totalMoves, clocks {w,b}, capturedByWhite, capturedByBlack,
  *  accuracy {w, b} (percent or null while analyzing),
  *  analyzing (bool), onRematch(), onMenu(). */
-export default function PostMatchScreen({ title, reason, totalMoves, clocks, capturedByWhite, capturedByBlack, accuracy, analyzing, onRematch, onMenu }) {
+export default function PostMatchScreen({ title, reason, totalMoves, clocks, capturedByWhite, capturedByBlack, accuracy, analyzing, onRematch, onMenu, onReview }) {
     const isDraw = title === "SERI";
     const TitleIcon = isDraw ? Scale : Trophy;
     const stats = [
@@ -26,8 +26,8 @@ export default function PostMatchScreen({ title, reason, totalMoves, clocks, cap
     ];
 
     return (
-        <div className="screen-enter fixed inset-0 z-50 grid place-items-center bg-black/70 px-4">
-            <div className="w-full max-w-md rounded-2xl border border-zinc-700 bg-zinc-900 p-6 text-center shadow-2xl sm:p-8">
+        <div className="screen-enter postmatch-overlay">
+            <div className="postmatch-card">
                 <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-amber-400/15">
                     <TitleIcon size={28} className="text-amber-400" aria-hidden="true" />
                 </div>
@@ -76,6 +76,7 @@ export default function PostMatchScreen({ title, reason, totalMoves, clocks, cap
                         Menu Utama
                     </button>
                 </div>
+                {totalMoves > 0 && <button type="button" className="postmatch-review" onClick={onReview}>Review this game</button>}
             </div>
         </div>
     );

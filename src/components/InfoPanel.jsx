@@ -39,7 +39,7 @@ function pairMoves(history) {
 }
 
 /** Scrollable SAN history that auto-scrolls to the newest move. */
-function MoveHistory({ history }) {
+function MoveHistory({ history, reviewPly, onReview, reviewEnabled }) {
     const listRef = useRef(null);
     const rows = pairMoves(history);
 
@@ -52,6 +52,7 @@ function MoveHistory({ history }) {
     return (
         <div className="history">
             <h2 className="panel__title">Move History</h2>
+            <p className="history__hint">{reviewEnabled ? "Select a move to review that position." : "Move review is available after the match."}</p>
             <div className="history__list" ref={listRef}>
                 {rows.length === 0 ? (
                     <p className="history__empty">No moves yet.</p>
@@ -60,8 +61,8 @@ function MoveHistory({ history }) {
                         {rows.map((row) => (
                             <li key={row.num} className="history__row">
                                 <span className="history__num">{row.num}.</span>
-                                <span className="history__san">{row.white}</span>
-                                <span className="history__san">{row.black ?? ""}</span>
+                                {reviewEnabled ? <button type="button" className={`history__move${reviewPly === (row.num - 1) * 2 + 1 ? " is-current" : ""}`} onClick={() => onReview((row.num - 1) * 2 + 1)} aria-label={`Review langkah ${row.num} putih ${row.white}`}>{row.white}</button> : <span>{row.white}</span>}
+                                {row.black ? reviewEnabled ? <button type="button" className={`history__move${reviewPly === row.num * 2 ? " is-current" : ""}`} onClick={() => onReview(row.num * 2)} aria-label={`Review langkah ${row.num} hitam ${row.black}`}>{row.black}</button> : <span>{row.black}</span> : <span />}
                             </li>
                         ))}
                     </ol>
@@ -72,7 +73,7 @@ function MoveHistory({ history }) {
 }
 
 /** Sidebar panel: captured pieces (by capturer) + move history. */
-export default function InfoPanel({ history }) {
+export default function InfoPanel({ history, reviewPly, onReview, reviewEnabled }) {
     // Pieces captured BY white are black pieces, and vice versa.
     const capturedByWhite = history.filter((m) => m.color === "w" && m.captured).map((m) => m.captured);
     const capturedByBlack = history.filter((m) => m.color === "b" && m.captured).map((m) => m.captured);
@@ -85,7 +86,7 @@ export default function InfoPanel({ history }) {
                 <CapturedRow color="w" types={capturedByBlack} label="Oleh Hitam" />
             </section>
             <section className="panel__section panel__section--grow">
-                <MoveHistory history={history} />
+                <MoveHistory history={history} reviewPly={reviewPly} onReview={onReview} reviewEnabled={reviewEnabled} />
             </section>
         </aside>
     );

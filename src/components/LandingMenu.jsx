@@ -1,38 +1,74 @@
-// Landing hero: first screen (centered, minimal). Play -> setup screen.
 import React from "react";
-import { Play, Settings } from "lucide-react";
+import { ArrowUpRight, Settings } from "lucide-react";
+import stillChessLogo from "../../assets/screenshot/still_chess.png";
 
-/** Props: onPlay(), onSettings(). Mount/unmount animated via .screen-enter. */
+const PREVIEW = ["♜", "♞", "♝", "♛", "♚", "♝", "♞", "♜", "♟", "♟", "♟", "♟", "♟", "♟", "♟", "♟", "♙", "♙", "♙", "♙", "♙", "♙", "♙", "♙", "♖", "♘", "♗", "♕", "♔", "♗", "♘", "♖"];
+
+/** Landing page with a small chessboard preview and direct entry to game setup. */
 export default function LandingMenu({ onPlay, onSettings }) {
     return (
-        <div className="screen-enter fixed inset-0 z-50 grid place-items-center bg-zinc-950 px-4">
-            <div className="flex flex-col items-center text-center">
-                <p className="hero-rise text-6xl leading-none text-zinc-100" aria-hidden="true">
-                    ♞
-                </p>
-                <h1 className="hero-rise hero-rise--1 mt-4 text-6xl font-extrabold tracking-tight text-zinc-50 sm:text-7xl" style={{ animationDelay: "80ms" }}>
-                    VIBE CHESS
-                </h1>
-                <p className="hero-rise mt-3 max-w-md text-sm text-zinc-400 sm:text-base" style={{ animationDelay: "160ms" }}>
-                    Catur cepat melawan Stockfish atau teman — atur mode, waktu, dan warna bidakmu.
-                </p>
-                <div className="hero-rise mt-8 flex w-full max-w-sm flex-col gap-3 sm:flex-row" style={{ animationDelay: "240ms" }}>
-                    <button
-                        type="button"
-                        onClick={onPlay}
-                        className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-amber-400 px-6 py-3.5 text-base font-bold text-zinc-950 transition hover:-translate-y-0.5 hover:bg-amber-500 hover:shadow-[0_10px_24px_rgba(251,191,36,0.35)]">
-                        <Play size={20} strokeWidth={2.4} aria-hidden="true" />
-                        Mulai Bermain
-                    </button>
-                    <button
-                        type="button"
-                        onClick={onSettings}
-                        className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-transparent px-6 py-3.5 text-base font-semibold text-zinc-200 transition hover:-translate-y-0.5 hover:border-amber-400 hover:text-amber-300">
-                        <Settings size={20} strokeWidth={2} aria-hidden="true" />
-                        Pengaturan
-                    </button>
-                </div>
-            </div>
+        <div className="landing screen-enter">
+            <header className="landing__nav">
+                <a className="landing__brand" href="#home" aria-label="Still Chess home">
+                    <span className="landing__brand-logo" aria-hidden="true">
+                        <img src={stillChessLogo} alt="" />
+                    </span>
+                </a>
+                <button className="landing__settings" type="button" onClick={onSettings}>
+                    <Settings size={16} /> Preferences
+                </button>
+            </header>
+            <main className="landing__content" id="home">
+                <section className="landing__copy">
+                    <p className="eyebrow">
+                        <span /> YOUR NEXT MOVE STARTS HERE
+                    </p>
+                    <h1>
+                        Make
+                        <br />
+                        <em>your move.</em>
+                    </h1>
+                    <p className="landing__description">A quiet place to think, play, and get better. Challenge Stockfish or bring a friend to the board.</p>
+                    <div className="landing__actions">
+                        <button type="button" className="landing__play" onClick={onPlay}>
+                            Set up a game <ArrowUpRight size={18} />
+                        </button>
+                        <span className="landing__note">No account. Just chess.</span>
+                    </div>
+                    <div className="landing__meta">
+                        <span>
+                            01 <b>Play solo</b>
+                        </span>
+                        <span>
+                            02 <b>Play together</b>
+                        </span>
+                        <span>
+                            03 <b>Find your rhythm</b>
+                        </span>
+                    </div>
+                </section>
+                <section className="landing__art" aria-label="Chessboard preview">
+                    <div className="landing__art-caption">
+                        <span>THE BOARD IS YOURS</span>
+                        <span>EST. 2024</span>
+                    </div>
+                    <div className="landing__board">
+                        {PREVIEW.map((piece, i) => (
+                            <div key={i} className={`landing__square ${(Math.floor(i / 8) + (i % 8)) % 2 ? "is-dark" : "is-light"}`}>
+                                <span className={i < 16 ? "is-black" : "is-white"}>{piece}</span>
+                            </div>
+                        ))}
+                    </div>
+                    <div className="landing__art-footer">
+                        <span>WHITE TO MOVE</span>
+                        <span>♙ &nbsp; 0 — 0 &nbsp; ♟</span>
+                    </div>
+                </section>
+            </main>
+            <footer className="landing__footer">
+                <span>BUILT FOR THE LOVE OF THE GAME</span>
+                <span>♟ &nbsp; TAKE YOUR TIME</span>
+            </footer>
         </div>
     );
 }

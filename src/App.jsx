@@ -63,6 +63,11 @@ export default function App() {
     // Pending promotion: {from, to} held while the choice modal is open.
     // The move is NOT executed until the player picks a piece.
     const [pendingPromo, setPendingPromo] = useState(null);
+    // Last successful move {from, to}; used to highlight both squares.
+    // Updated for human moves, promotion picks, and Stockfish replies.
+    const [lastMove, setLastMove] = useState(null);
+    // Selected history ply while reviewing; null means the live board.
+    const [reviewPly, setReviewPly] = useState(null);
     // Post-match accuracy (% per color, null = unavailable/analyzing).
     const [accuracy, setAccuracy] = useState({ w: null, b: null });
     const [analyzing, setAnalyzing] = useState(false);
@@ -75,11 +80,16 @@ export default function App() {
 
     // Derived board values — must come AFTER all useState (above) and BEFORE
     // any effect that reads `gameOver`.
-    const board = game.getBoard();
+    const liveBoard = game.getBoard();
     const turn = game.getTurn();
     const status = game.getStatus();
     // Verbose history drives the sidebar (captured pieces + SAN list).
     const history = game.getHistory();
+    const reviewPosition = reviewPly === null ? null : game.getPositionAtPly(reviewPly);
+    const board = reviewPosition?.board ?? liveBoard;
+    const shownTurn = reviewPosition?.turn ?? turn;
+    const reviewMove = reviewPly > 0 ? history[reviewPly - 1] : null;
+    const visibleHistory = reviewPly === null ? history : history.slice(0, reviewPly);
     // Square of the king in check (if any) — gets the red pulse action.
     const checkSquare = game.getCheckSquare();
     // Game over by checkmate/draw OR by timeout.
@@ -187,6 +197,8 @@ export default function App() {
                     if (move) {
                         playSoundFor(move);
                         setFen(game.getFen());
+                        // Stockfish reply: highlight its from→to squares.
+                        setLastMove({ from: move.from, to: move.to });
                     }
                     setAiThinking(false);
                 }, pause);
@@ -202,6 +214,8 @@ export default function App() {
                     if (fallback) {
                         playSoundFor(fallback);
                         setFen(game.getFen());
+                        // Offline fallback reply: highlight its from→to squares.
+                        setLastMove({ from: fallback.from, to: fallback.to });
                     }
                     setAiThinking(false);
                 }, pause);
@@ -231,7 +245,7 @@ export default function App() {
     /** Handle square click: select a piece or move to a legal target. */
     function handleSquareClick(square) {
         // Locked: not in game screen, game over, AI thinking, or AI's turn.
-        if (screen !== "game" || playerColor === null || gameOver || aiThinking) return;
+        if (screen !== "game" || playerColor === null || gameOver || aiThinking || reviewPly !== null) return;
         if (vsAI && game.getTurn() !== playerColor) return;
         // Promotion choice open: only the modal decides the next action.
         if (pendingPromo) return;
@@ -250,6 +264,8 @@ export default function App() {
             if (move) {
                 setGameStarted(true);
                 playSoundFor(move);
+                // Human move via click: track from→to for the highlight.
+                setLastMove({ from: move.from, to: move.to });
             }
         } else {
             // In AI mode the player only controls their own color.
@@ -281,6 +297,8 @@ export default function App() {
         if (move) {
             setGameStarted(true);
             playSoundFor(move);
+            // Human promotion pick: track from→to for the highlight.
+            setLastMove({ from: move.from, to: move.to });
         }
     }
 
@@ -301,6 +319,8 @@ export default function App() {
         setSelectedSquare(null);
         setLegalTargets([]);
         setPendingPromo(null);
+        setLastMove(null);
+        setReviewPly(null);
         setFen(game.getFen());
         setClocks({ w: startSeconds, b: startSeconds });
         setTimeoutLoser(null);
@@ -310,6 +330,38 @@ export default function App() {
         setAnalyzing(false);
     }
 
+    /** Undo the last move(s): in AI mode take back the AI reply + player's
+        move (2 plies) so it's the player's turn again; if the AI hasn't
+        replied yet, take back 1 ply. In local 2-player mode take back 1 ply.
+        Blocked while the engine is thinking, promoting, or the board is idle. */
+    function handleUndo() {
+        if (screen !== "game" || aiThinking || pendingPromo) return;
+        if (gameStarted === false && game.getHistory().length === 0) return;
+        // Blocked after the game is decided (checkmate/draw/timeout).
+        if (gameOver) return;
+        stopEngine();
+        setReviewPly(null);
+        if (vsAI && playerColor !== null) {
+            const history = game.getHistory();
+            const aiReplied = history.length >= 2 && history[history.length - 1].color === aiColor;
+            // AI already replied: undo its move first, then the player's.
+            game.undoMove();
+            if (aiReplied) game.undoMove();
+        } else {
+            game.undoMove();
+        }
+        setSelectedSquare(null);
+        setLegalTargets([]);
+        setPendingPromo(null);
+        setFen(game.getFen());
+        setTimeoutLoser(null);
+        if (game.getHistory().length === 0) setGameStarted(false);
+        // Re-sync the last-move highlight from remaining history.
+        const rest = game.getHistory();
+        const last = rest[rest.length - 1];
+        setLastMove(last ? { from: last.from, to: last.to } : null);
+    }
+
     /** Reset the game to the starting position. */
     function handleReset() {
         stopEngine();
@@ -317,6 +369,8 @@ export default function App() {
         setSelectedSquare(null);
         setLegalTargets([]);
         setPendingPromo(null);
+        setLastMove(null);
+        setReviewPly(null);
         setFen(game.getFen());
         setClocks((prev) => {
             const initial = prev.w === null && prev.b === null ? null : START_SECONDS;
@@ -344,22 +398,10 @@ export default function App() {
         setVsAI(false);
         setPlayerColor(null);
         setScreen("landing");
+        setLastMove(null);
+        setReviewPly(null);
         setAccuracy({ w: null, b: null });
         setAnalyzing(false);
-    }
-
-    /** Reset the game to the starting position. */
-    function handleReset() {
-        stopEngine();
-        game.resetGame();
-        setSelectedSquare(null);
-        setLegalTargets([]);
-        setPendingPromo(null);
-        setFen(game.getFen());
-        setClocks({ w: START_SECONDS, b: START_SECONDS });
-        setTimeoutLoser(null);
-        setGameStarted(false);
-        setAiThinking(false);
     }
 
     // Local fallback if the CDN engine is unreachable: weak levels sometimes
@@ -422,7 +464,7 @@ export default function App() {
                     soundOn={soundOn}
                     darkMode={mode === "dark"}
                     onToggleBgm={() => setBgmOn((v) => !v)}
-                    onToggleSound={() => setSoundOn((v) => !v)}
+                    onToggleSound={handleSoundToggle}
                     onToggleMode={() => setMode(mode === "light" ? "dark" : "light")}
                     onClose={() => setShowSettings(false)}
                 />
@@ -430,7 +472,6 @@ export default function App() {
 
             <header className="app__header">
                 <div className="app__header-text">
-                    <h1>Vibe Chess</h1>
                     <p className="app__subtitle">
                         {playerColor === null ? "Atur permainan untuk mulai · React" : `${vsAI ? `Main vs AI (kamu ${playerColor === "w" ? "Putih" : "Hitam"})` : "Lokal 2 pemain"} · ${timeLabel}`}
                     </p>
@@ -441,8 +482,10 @@ export default function App() {
             </header>
 
             <section className="status" aria-live="polite">
-                <span className="status__turn">{turn === "w" ? "White to move" : "Black to move"}</span>
-                <span className={`status__state${status === "Check!" || status === "Checkmate!" ? " status__state--alert" : ""}`}>{timeoutMessage || status}</span>
+                <span className="status__turn">{reviewPly !== null ? `Review · ${shownTurn === "w" ? "White" : "Black"} to move` : `${turn === "w" ? "White" : "Black"} to move`}</span>
+                <span className={`status__state${(reviewPosition?.status ?? status) === "Check!" || (reviewPosition?.status ?? status) === "Checkmate!" ? " status__state--alert" : ""}`}>
+                    {reviewPly === null ? timeoutMessage || status : reviewPosition?.status || `Move ${reviewPly} of ${history.length}`}
+                </span>
                 {aiThinking && (
                     <span className="status__ai">
                         <span className="spinner" aria-hidden="true" />
@@ -486,7 +529,12 @@ export default function App() {
                 <div className="game">
                     <div className="game__board-col">
                         {clocks[topColor] !== null && (
-                            <Timer label={colorLabel(topColor)} seconds={clocks[topColor]} active={gameStarted && !gameOver && turn === topColor} expired={timeoutLoser === topColor} />
+                            <Timer
+                                label={`${colorLabel(topColor)} · ${vsAI ? (topColor === aiColor ? "Stockfish" : "Kamu") : "Pemain 2"}`}
+                                seconds={clocks[topColor]}
+                                active={gameStarted && !gameOver && turn === topColor}
+                                expired={timeoutLoser === topColor}
+                            />
                         )}
 
                         <div className="board-wrap">
@@ -494,17 +542,45 @@ export default function App() {
                                 board={board}
                                 selectedSquare={selectedSquare}
                                 legalTargets={legalTargets}
-                                checkSquare={checkSquare}
+                                checkSquare={reviewPly !== null ? reviewPosition?.checkSquare : checkSquare}
+                                lastMove={reviewPly === null ? lastMove : reviewMove ? { from: reviewMove.from, to: reviewMove.to } : null}
                                 theme={theme}
                                 flipped={playerColor === "b"}
                                 onSquareClick={handleSquareClick}
+                                disabled={reviewPly !== null || gameOver || aiThinking}
                             />
                             {pendingPromo && <PromotionModal color={turn} target={pendingPromo.to} onPick={handlePromotionPick} onCancel={handlePromotionCancel} />}
                         </div>
 
+                        {gameOver && history.length > 0 && (
+                            <nav className="review-controls" aria-label="Review move history">
+                                {reviewPly !== null && (
+                                    <>
+                                        <button type="button" onClick={() => setReviewPly(Math.max(0, reviewPly - 1))} disabled={reviewPly === 0}>
+                                            ‹ Previous
+                                        </button>
+                                        <span>
+                                            Move {reviewPly} / {history.length}
+                                        </span>
+                                        <button type="button" onClick={() => setReviewPly(Math.min(history.length, reviewPly + 1))} disabled={reviewPly >= history.length}>
+                                            Next ›
+                                        </button>
+                                        <button type="button" onClick={() => setReviewPly(null)}>
+                                            Live board
+                                        </button>
+                                        {gameOver && (
+                                            <button type="button" onClick={() => setShowResult(true)}>
+                                                Match result
+                                            </button>
+                                        )}
+                                    </>
+                                )}
+                            </nav>
+                        )}
+
                         {clocks[bottomColor] !== null && (
                             <Timer
-                                label={`${colorLabel(bottomColor)}${vsAI ? " (Kamu)" : ""}`}
+                                label={`${colorLabel(bottomColor)} · ${vsAI ? "Kamu" : "Pemain 1"}`}
                                 seconds={clocks[bottomColor]}
                                 active={gameStarted && !gameOver && turn === bottomColor}
                                 expired={timeoutLoser === bottomColor}
@@ -512,7 +588,7 @@ export default function App() {
                         )}
                     </div>
 
-                    <InfoPanel history={history} />
+                    <InfoPanel history={visibleHistory} reviewPly={reviewPly} onReview={setReviewPly} reviewEnabled={gameOver} />
                 </div>
             )}
 
@@ -528,6 +604,10 @@ export default function App() {
                     analyzing={analyzing}
                     onRematch={handleReset}
                     onMenu={handleBackToMenu}
+                    onReview={() => {
+                        setShowResult(false);
+                        setReviewPly(history.length);
+                    }}
                 />
             )}
 
@@ -535,6 +615,20 @@ export default function App() {
                 {showGame && (
                     <button className="btn" type="button" onClick={handleReset}>
                         Reset Game
+                    </button>
+                )}
+                {showGame && (
+                    <button
+                        className="btn btn--icon"
+                        type="button"
+                        onClick={handleUndo}
+                        title="Tarik langkah terakhir"
+                        aria-label="Tarik langkah terakhir"
+                        disabled={aiThinking || gameOver || game.getHistory().length === 0}>
+                        <svg className="btn__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M9 14 4 9l5-5" />
+                            <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+                        </svg>
                     </button>
                 )}
                 {showGame && (

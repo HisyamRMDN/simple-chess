@@ -105,6 +105,30 @@ export function getHistory() {
     return chess.history({ verbose: true });
 }
 
+/** Build a read-only snapshot for the starting position or a history ply. */
+export function getPositionAtPly(ply) {
+    const replay = new Chess();
+    const moves = chess.history({ verbose: true }).slice(0, Math.max(0, ply));
+    for (const move of moves) {
+        replay.move({ from: move.from, to: move.to, promotion: move.promotion || "q" });
+    }
+    const snapshotBoard = replay.board();
+    let checkSquare = null;
+    if (replay.isCheck()) {
+        for (const row of snapshotBoard) {
+            const king = row.find((piece) => piece?.type === "k" && piece.color === replay.turn());
+            if (king) checkSquare = king.square;
+        }
+    }
+    return {
+        board: snapshotBoard,
+        fen: replay.fen(),
+        turn: replay.turn(),
+        checkSquare,
+        status: replay.isCheckmate() ? "Checkmate!" : replay.isDraw() ? "Draw" : replay.isCheck() ? "Check!" : "",
+    };
+}
+
 /** Try to move using a UCI string like "e2e4" or "e7e8q"; returns move or null. */
 export function makeMoveUci(uci) {
     try {

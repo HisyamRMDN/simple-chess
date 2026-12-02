@@ -3,6 +3,7 @@
 // to the parent via onStartGame. Back button returns to landing.
 import React, { useState } from "react";
 import { Users, Bot, Timer, Infinity as InfinityIcon, Crown, Shuffle, Play, ArrowLeft } from "lucide-react";
+import stillChessLogo from "../../assets/screenshot/still_chess.png";
 
 const MODES = [
     { id: "local", label: "Lokal", hint: "2 pemain", icon: Users },
@@ -39,10 +40,9 @@ export default function MainMenu({ onStartGame, onBack }) {
                 <button className="menu__back" type="button" onClick={onBack} aria-label="Kembali">
                     <ArrowLeft size={18} strokeWidth={2} aria-hidden="true" /> Kembali
                 </button>
-                <p className="menu__logo" aria-hidden="true">
-                    ♞
-                </p>
-                <h1 className="menu__title">Vibe Chess</h1>
+                <span className="menu__brand-logo" aria-hidden="true">
+                    <img src={stillChessLogo} alt="" />
+                </span>
                 <p className="menu__subtitle">Atur permainan, lalu tekan Mulai</p>
 
                 <div className="menu__bento">
